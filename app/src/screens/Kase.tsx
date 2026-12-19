@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { HolderTag } from '../cards/HolderTag';
 import { Topo } from '../cards/Topo';
 import { CodeView } from '../codes/CodeView';
-import { repo } from '../db/repo';
+import { isMissingPhoto, repo } from '../db/repo';
 import type { Card, Holder } from '../db/types';
 import { lv } from '../i18n/lv';
 import { formatDate } from '../lib/dates';
@@ -33,7 +33,9 @@ export function Kase({ card, siblings, holders, onSwitch, onTogglePin, onDetails
   const [photo, setPhoto] = useState<PhotoMode>('off');
   const [closing, setClosing] = useState(false);
   const holder = holders.find((h) => h.id === card.holder);
-  const photoUrl = useObjectUrl(photo === 'original' ? card.photoOriginal : card.photoCropped);
+  const shownPhoto = photo === 'original' ? card.photoOriginal : card.photoCropped;
+  const photoMissing = isMissingPhoto(shownPhoto);
+  const photoUrl = useObjectUrl(photoMissing ? undefined : shownPhoto);
 
   useWakeLock();
 
@@ -67,7 +69,11 @@ export function Kase({ card, siblings, holders, onSwitch, onTogglePin, onDetails
       <CodeView value={card.codeValue} format={card.codeFormat} layout={layout} />
     ) : (
       <button type="button" class={`kase-photo kase-photo--${layout}`} onClick={flipPhoto} aria-label={lv.photo}>
-        {photoUrl && <img src={photoUrl} alt="" draggable={false} />}
+        {photoMissing ? (
+          <span class="kase-photo__missing">{lv.photoMissing}</span>
+        ) : (
+          photoUrl && <img src={photoUrl} alt="" draggable={false} />
+        )}
       </button>
     );
 

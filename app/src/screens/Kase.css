@@ -297,3 +297,9 @@
 .kase-land .code-box--landscape {
   padding-bottom: 10px;
 }
+
+.kase-photo__missing {
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 17px;
+}

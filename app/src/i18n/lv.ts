@@ -95,6 +95,7 @@ export const lv = {
   cardDetails: 'Kartes detaļas',
   lastUsed: 'Pēdējo reizi lietota',
   delete: 'Dzēst',
+  photoMissing: 'Foto nav pieejams', // NEW — a photo the phone lost (Safari storage bug, fixed in 0.5.1)
   save: 'Saglabāt', // NEW — bottom button in Kartes detaļas
   originalPhoto: 'Oriģinālais foto', // NEW
   deleteTitle: 'Dzēst šo karti?', // NEW

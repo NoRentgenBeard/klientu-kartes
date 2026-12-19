@@ -19,8 +19,23 @@ export interface Meta {
   storagePersisted: boolean;
 }
 
+/**
+ * Photos are stored as plain bytes, not Blobs. iPhone Safari loses a stored Blob for good when
+ * the record holding it is saved again (e.g. "last used" on Kasē), so Blobs only live in memory.
+ * Records from before this change may still hold Blobs; they're converted when the app starts.
+ */
+export interface StoredPhoto {
+  type: string;
+  bytes: ArrayBuffer;
+}
+
+type StoredCard = Omit<Card, 'photoOriginal' | 'photoCropped'> & {
+  photoOriginal: StoredPhoto | Blob;
+  photoCropped: StoredPhoto | Blob;
+};
+
 interface KartesDB extends DBSchema {
-  cards: { key: string; value: Card; indexes: { byHolder: HolderId } };
+  cards: { key: string; value: StoredCard; indexes: { byHolder: HolderId } };
   holders: { key: HolderId; value: Holder };
   meta: { key: keyof Meta; value: Meta[keyof Meta] };
 }
@@ -44,6 +59,46 @@ export type PinResult =
 const now = () => new Date().toISOString();
 export const newId = () =>
   globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+/** A photo that couldn't be read any more (lost before photos were stored as bytes). */
+export const isMissingPhoto = (blob: Blob) => blob.size === 0;
+
+const toBlob = (p: StoredPhoto | Blob): Blob => (p instanceof Blob ? p : new Blob([p.bytes], { type: p.type }));
+
+const toCard = (s: StoredCard): Card => {
+  const photoOriginal = toBlob(s.photoOriginal);
+  const photoCropped = s.photoCropped === s.photoOriginal ? photoOriginal : toBlob(s.photoCropped);
+  return { ...s, photoOriginal, photoCropped };
+};
+
+/** Blob → bytes. An unreadable Blob becomes an empty photo instead of failing the save. */
+export async function toStoredPhoto(blob: Blob): Promise<StoredPhoto> {
+  try {
+    return { type: blob.type || 'image/jpeg', bytes: await blob.arrayBuffer() };
+  } catch {
+    return { type: blob.type || 'image/jpeg', bytes: new ArrayBuffer(0) };
+  }
+}
+
+/** Must run before a transaction opens: reading Blobs is async and would end it early. */
+async function toStored(card: Card): Promise<StoredCard> {
+  const photoOriginal = await toStoredPhoto(card.photoOriginal);
+  // Same photo twice (no code found): store it once.
+  const photoCropped = card.photoCropped === card.photoOriginal ? photoOriginal : await toStoredPhoto(card.photoCropped);
+  return { ...card, photoOriginal, photoCropped };
+}
+
+/** Converts records saved before photos were stored as bytes. */
+async function migrateBlobPhotos(database: IDBPDatabase<KartesDB>): Promise<void> {
+  const legacy = (await database.getAll('cards')).filter(
+    (c) => c.photoOriginal instanceof Blob || c.photoCropped instanceof Blob,
+  );
+  if (!legacy.length) return;
+  const converted = await Promise.all(legacy.map((c) => toStored(toCard(c))));
+  const tx = database.transaction('cards', 'readwrite');
+  for (const c of converted) await tx.store.put(c);
+  await tx.done;
+}
 
 /** Personīgā → Happy Fish → Zaļā josta, then A–Z (Latvian collation) inside each holder. */
 export function sortCards(cards: readonly Card[]): Card[] {
@@ -74,18 +129,22 @@ export function createRepo(name: string = DB_NAME) {
         }
         void tx; // future migrations use tx
       },
+    }).then(async (database) => {
+      await migrateBlobPhotos(database);
+      return database;
     }));
 
   async function listCards(): Promise<Card[]> {
-    return sortCards(await (await db()).getAll('cards'));
+    return sortCards((await (await db()).getAll('cards')).map(toCard));
   }
 
   async function getCard(id: string): Promise<Card | undefined> {
-    return (await db()).get('cards', id);
+    const stored = await (await db()).get('cards', id);
+    return stored && toCard(stored);
   }
 
   async function pinnedCards(): Promise<Card[]> {
-    const cards = (await (await db()).getAll('cards')).filter((c) => c.pinned);
+    const cards = (await (await db()).getAll('cards')).filter((c) => c.pinned).map(toCard);
     return cards.sort((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0));
   }
 
@@ -101,7 +160,7 @@ export function createRepo(name: string = DB_NAME) {
       createdAt: t,
       updatedAt: t,
     };
-    await (await db()).put('cards', card);
+    await (await db()).put('cards', await toStored(card));
     if (input.pinned) await setPinned(card.id, true);
     return (await getCard(card.id))!;
   }
@@ -109,7 +168,7 @@ export function createRepo(name: string = DB_NAME) {
   /** Save edits to an existing card; bumps updatedAt. */
   async function updateCard(card: Card): Promise<Card> {
     const saved = { ...card, updatedAt: now() };
-    await (await db()).put('cards', saved);
+    await (await db()).put('cards', await toStored(saved));
     return saved;
   }
 
@@ -130,15 +189,17 @@ export function createRepo(name: string = DB_NAME) {
    * Returns the previous use, shown as "Pēdējo reizi lietota" in card details.
    */
   async function markUsed(id: string): Promise<string | undefined> {
-    const card = await getCard(id);
-    if (card) await (await db()).put('cards', { ...card, lastUsedAt: now() });
+    const database = await db();
+    const card = await database.get('cards', id);
+    if (card) await database.put('cards', { ...card, lastUsedAt: now() });
     return card?.lastUsedAt;
   }
 
   /** Writes cards as they are (backup restore → Pievienot). */
   async function putCards(cards: readonly Card[]): Promise<void> {
+    const stored = await Promise.all(cards.map(toStored));
     const tx = (await db()).transaction('cards', 'readwrite');
-    for (const c of cards) await tx.store.put(c);
+    for (const c of stored) await tx.store.put(c);
     await tx.done;
   }
 
@@ -166,7 +227,7 @@ export function createRepo(name: string = DB_NAME) {
       }
       if (current.length >= MAX_PINNED) {
         await tx.done;
-        return { ok: false, reason: 'full', pinned: current };
+        return { ok: false, reason: 'full', pinned: current.map(toCard) };
       }
       const nextOrder = current.reduce((max, c) => Math.max(max, c.pinOrder ?? 0), -1) + 1;
       await tx.store.put({ ...card, pinned: true, pinOrder: nextOrder });
@@ -201,9 +262,10 @@ export function createRepo(name: string = DB_NAME) {
 
   /** "Atjaunot no kopijas → Aizstāt". */
   async function replaceAllCards(cards: readonly Card[]): Promise<void> {
+    const stored = await Promise.all(cards.map(toStored));
     const tx = (await db()).transaction('cards', 'readwrite');
     await tx.store.clear();
-    for (const c of cards) await tx.store.put(c);
+    for (const c of stored) await tx.store.put(c);
     await tx.done;
   }
 

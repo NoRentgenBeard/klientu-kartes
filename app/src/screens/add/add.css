@@ -722,3 +722,8 @@
   font-size: 17px;
   font-weight: 600;
 }
+
+.review__missing {
+  padding: 24px;
+  color: var(--text-secondary);
+}

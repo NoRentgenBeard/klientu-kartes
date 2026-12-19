@@ -13,11 +13,11 @@ async function start() {
   // Not part of the real app's bundle: the condition must be written inline (not via
   // IS_DEMO) so the bundler can drop the sample-data chunk from the real build.
   if (import.meta.env.DEV || import.meta.env.MODE === 'demo') {
-    const [{ seedIfEmpty }, { canvasSeedPhoto }] = await Promise.all([
+    const [{ seedIfEmpty, repairSamplePhotos }, { canvasSeedPhoto }] = await Promise.all([
       import('./db/seed'),
       import('./db/seedPhoto'),
     ]);
-    await seedIfEmpty(repo, canvasSeedPhoto);
+    if (!(await seedIfEmpty(repo, canvasSeedPhoto))) await repairSamplePhotos(repo, canvasSeedPhoto);
   }
 
   render(<App />, document.getElementById('app')!);

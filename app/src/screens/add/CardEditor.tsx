@@ -9,6 +9,7 @@ import { useObjectUrl } from '../../lib/hooks';
 import { defaultColorIndex, defaultLayoutIndex } from '../../lib/style';
 import { cropToJpeg, decodeImage, readCodeIn, rotatePhoto } from '../../scan/pipeline';
 import { fullQuad, type Quad } from '../../scan/warp';
+import { isMissingPhoto } from '../../db/repo';
 import { Apgriesana } from './Apgriesana';
 import './add.css';
 
@@ -92,8 +93,9 @@ export function CardEditor({ mode, title, submitLabel, init, cards, holders, onS
   const [cropping, setCropping] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const croppedUrl = useObjectUrl(photoCropped);
-  const originalUrl = useObjectUrl(mode === 'edit' ? photoOriginal : undefined);
+  const noPhoto = isMissingPhoto(photoOriginal);
+  const croppedUrl = useObjectUrl(isMissingPhoto(photoCropped) ? undefined : photoCropped);
+  const originalUrl = useObjectUrl(mode === 'edit' && !noPhoto ? photoOriginal : undefined);
 
   const codeFormat: CodeFormat = codeFound && scannedFormat ? scannedFormat : formatForTypedNumber(codeValue);
   const parsedDate = noEndDate ? null : parseEndDate(dateText);
@@ -227,13 +229,17 @@ export function CardEditor({ mode, title, submitLabel, init, cards, holders, onS
 
         <Section label={lv.code} flagged={numberFlag && !!codeValue}>
           {codeFound ? (
-            <div class="review__crop">{croppedUrl && <img src={croppedUrl} alt="" />}</div>
+            <div class="review__crop">
+              {croppedUrl ? <img src={croppedUrl} alt="" /> : <span class="review__missing">{lv.photoMissing}</span>}
+            </div>
           ) : (
             mode === 'new' && <p class="review__nocode">{lv.noCodeFound}</p>
           )}
-          <button type="button" class="review__link" onClick={() => void openCrop()}>
-            {lv.recrop}
-          </button>
+          {!noPhoto && (
+            <button type="button" class="review__link" onClick={() => void openCrop()}>
+              {lv.recrop}
+            </button>
+          )}
           <label class="review__sublabel" for="review-number">
             {lv.number}
           </label>
@@ -334,7 +340,9 @@ export function CardEditor({ mode, title, submitLabel, init, cards, holders, onS
 
         {mode === 'edit' && (
           <Section label={lv.originalPhoto}>
-            <div class="review__photo">{originalUrl && <img src={originalUrl} alt="" />}</div>
+            <div class="review__photo">
+              {originalUrl ? <img src={originalUrl} alt="" /> : <span class="review__missing">{lv.photoMissing}</span>}
+            </div>
           </Section>
         )}
 

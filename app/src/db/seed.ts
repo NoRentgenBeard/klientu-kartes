@@ -1,4 +1,4 @@
-import type { Repo } from './repo';
+import { isMissingPhoto, type Repo } from './repo';
 import type { CodeFormat, HolderId } from './types';
 
 /**
@@ -44,4 +44,20 @@ export async function seedIfEmpty(repo: Repo, makePhoto: PhotoFactory): Promise<
     await repo.addCard({ ...rest, pinned, photoOriginal: photo, photoCropped: photo });
   }
   return SAMPLE_CARDS.length;
+}
+
+/**
+ * Demo/dev only: sample cards whose photo the phone lost (Safari storage bug, fixed by storing
+ * photos as bytes) get a fresh placeholder photo. Returns how many were repaired.
+ */
+export async function repairSamplePhotos(repo: Repo, makePhoto: PhotoFactory): Promise<number> {
+  let repaired = 0;
+  for (const card of await repo.listCards()) {
+    if (!isMissingPhoto(card.photoOriginal) && !isMissingPhoto(card.photoCropped)) continue;
+    const sample = SAMPLE_CARDS.find((s) => s.company === card.company && s.holder === card.holder) ?? { ...card };
+    const photo = await makePhoto(sample);
+    await repo.updateCard({ ...card, photoOriginal: photo, photoCropped: photo });
+    repaired++;
+  }
+  return repaired;
 }

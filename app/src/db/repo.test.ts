@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRepo, type Repo } from './repo';
+import { createRepo, isMissingPhoto, toStoredPhoto, type Repo } from './repo';
 import { SAMPLE_CARDS, seedIfEmpty } from './seed';
 import type { NewCard } from './types';
 
@@ -133,5 +133,72 @@ describe('repo', () => {
     await repo.replaceAllCards([fresh1, fresh2]);
     expect((await repo.listCards()).map((c) => c.company)).toEqual(['New A', 'New B']);
     await other.close();
+  });
+});
+
+describe('photo storage (iPhone Safari loses re-saved Blobs)', () => {
+  const rawCards = async (dbName: string) => {
+    const { openDB } = await import('idb');
+    const db = await openDB(dbName);
+    const all = await db.getAll('cards');
+    db.close();
+    return all;
+  };
+
+  it('stores photos as bytes, and the same photo once', async () => {
+    const name = `photo-${n++}`;
+    repo = createRepo(name);
+    const shared = new Blob(['same photo'], { type: 'image/jpeg' });
+    await repo.addCard(card('A', 'pe', { photoOriginal: shared, photoCropped: shared }));
+    await repo.close();
+    const [stored] = await rawCards(name);
+    expect(stored.photoOriginal).not.toBeInstanceOf(Blob);
+    expect(stored.photoOriginal.bytes).toBeInstanceOf(ArrayBuffer);
+    expect(stored.photoOriginal.type).toBe('image/jpeg');
+    expect(stored.photoCropped).toBe(stored.photoOriginal);
+    repo = createRepo(name);
+    const [back] = await repo.listCards();
+    expect(await back.photoOriginal.text()).toBe('same photo');
+    expect(back.photoCropped).toBe(back.photoOriginal);
+  });
+
+  it('keeps photos through markUsed, pinning and edits', async () => {
+    fresh();
+    const c = await repo.addCard(card('A', 'pe', { photoOriginal: new Blob(['orig']), photoCropped: new Blob(['crop']) }));
+    await repo.markUsed(c.id);
+    await repo.setPinned(c.id, true);
+    await repo.updateCard({ ...(await repo.getCard(c.id))!, company: 'B' });
+    const back = (await repo.getCard(c.id))!;
+    expect(back.company).toBe('B');
+    expect(back.pinned).toBe(true);
+    expect(await back.photoOriginal.text()).toBe('orig');
+    expect(await back.photoCropped.text()).toBe('crop');
+  });
+
+  it('converts cards saved with Blob photos when the app starts', async () => {
+    const name = `legacy-${n++}`;
+    repo = createRepo(name);
+    await repo.countCards(); // creates the database
+    await repo.close();
+    const { openDB } = await import('idb');
+    const raw = await openDB(name);
+    const legacy = { ...card('Vecā'), id: 'old', colorIndex: 0, layoutIndex: 0, pinned: false, createdAt: 'x', updatedAt: 'x' };
+    await raw.put('cards', { ...legacy, photoOriginal: new Blob(['o'], { type: 'image/jpeg' }), photoCropped: new Blob(['c']) });
+    raw.close();
+
+    repo = createRepo(name);
+    const [c] = await repo.listCards();
+    expect(await c.photoOriginal.text()).toBe('o');
+    await repo.close();
+    const [stored] = await rawCards(name);
+    expect(stored.photoOriginal.bytes).toBeInstanceOf(ArrayBuffer);
+    expect(stored.photoCropped.bytes).toBeInstanceOf(ArrayBuffer);
+  });
+
+  it('turns an unreadable photo into an empty one', async () => {
+    const broken = { type: 'image/jpeg', arrayBuffer: () => Promise.reject(new Error('NotFoundError')) } as unknown as Blob;
+    const p = await toStoredPhoto(broken);
+    expect(p.bytes.byteLength).toBe(0);
+    expect(isMissingPhoto(new Blob([p.bytes]))).toBe(true);
   });
 });
