@@ -103,6 +103,15 @@ export const lv = {
   // System
   demo: 'Demo', // NEW — badge in the /demo/ build with sample cards
   addToHomeScreen: 'Pievienot sākuma ekrānam',
+  installText: 'No sākuma ekrāna lietotne atveras pa visu ekrānu un strādā arī bez interneta.', // NEW
+  installStep1a: 'Spied', // NEW — "Spied [icon] Kopīgot (Safari joslā vai izvēlnē ···)."
+  share: 'Kopīgot', // NEW — iOS name of the Share button
+  installStep1b: '(Safari joslā vai izvēlnē\u00a0···).', // NEW
+  installStep2a: 'Izvēlies', // NEW — "Izvēlies Pievienot sākuma ekrānam (ja neredzi, ritini uz leju)."
+  installStep2b: ' (ja neredzi, ritini uz leju).', // NEW
+  installStep3: 'Atver lietotni no sākuma ekrāna:', // NEW — followed by the icon name "Kartes"
+  installNote: 'Safari un sākuma ekrāna lietotnei kartes glabājas atsevišķi. Lai pārnestu šeit pievienotās kartes, saglabā rezerves kopiju (Iestatījumi) un atjauno to lietotnē.', // NEW
+  gotIt: 'Sapratu', // NEW
   updateAvailable: 'Pieejama jauna versija',
   reload: 'Pārlādēt',
 } as const;

@@ -1,3 +1,5 @@
+/* "Pieejama jauna versija — Pārlādēt" (SPEC 6.7): a dark pill above the home indicator */
+
 .update-banner {
   position: fixed;
   left: calc(var(--safe-left) + var(--gutter));
@@ -6,23 +8,57 @@
   z-index: 100;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 8px 8px 20px;
-  border-radius: 28px;
+  gap: 10px;
+  max-width: 488px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  border-radius: 30px;
   background: var(--button-bg);
   color: var(--button-text);
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
+  animation: update-banner-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.update-banner__icon {
+  flex: none;
+}
+
+.update-banner__text {
+  flex: 1;
+  line-height: 1.25;
 }
 
 .update-banner__btn {
+  flex: none;
   height: 44px;
   padding: 0 18px;
   border-radius: 22px;
   background: var(--button-text);
   color: var(--button-bg);
   font-weight: 700;
+}
+
+.update-banner__btn:active {
+  opacity: 0.75;
+}
+
+/* Keep the last card on Sākums scrollable above the banner. */
+body:has(.update-banner) .sakums {
+  padding-bottom: calc(48px + 72px);
+}
+
+@keyframes update-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-banner {
+    animation: none;
+  }
 }

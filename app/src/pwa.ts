@@ -23,3 +23,18 @@ export function isStandalone(): boolean {
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
+
+/** iPhone or iPad, in any browser. iPadOS reports itself as a Mac, but with touch points. */
+export function isIos(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * Offer "Pievienot sākuma ekrānam" (SPEC 6.7) when the app is open in a browser tab on an
+ * iPhone instead of from the Home Screen. In dev, `?install-hint` forces it for testing.
+ */
+export function canOfferInstall(): boolean {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('install-hint')) return true;
+  return isIos() && !isStandalone();
+}

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { Suspense, lazy } from 'preact/compat';
 import { preloadCodeRenderer } from './codes/CodeView';
+import { InstallHint } from './components/InstallHint';
 import { UpdateBanner } from './components/UpdateBanner';
 import { repo } from './db/repo';
 import type { Card, Holder } from './db/types';
 import { normalizeKey } from './lib/text';
+import { canOfferInstall } from './pwa';
 import { Kase } from './screens/Kase';
 import { PinReplace } from './screens/PinReplace';
 import { Sakums } from './screens/Sakums';
@@ -24,6 +26,7 @@ export function App() {
   const [pinChoice, setPinChoice] = useState<{ card: Card; pinned: Card[] } | null>(null);
   const [adding, setAdding] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [installHint, setInstallHint] = useState(false);
 
   const reload = useCallback(async () => {
     const [c, h] = await Promise.all([repo.listCards(), repo.listHolders()]);
@@ -33,7 +36,16 @@ export function App() {
 
   useEffect(() => {
     void reload();
+    // Opened in Safari instead of from the Home Screen: show how to install, once.
+    if (canOfferInstall()) {
+      void repo.getMeta('installHintDismissed').then((dismissed) => !dismissed && setInstallHint(true));
+    }
   }, [reload]);
+
+  const dismissInstallHint = useCallback(() => {
+    setInstallHint(false);
+    void repo.setMeta('installHintDismissed', true);
+  }, []);
 
   const openCard = (card: Card) => {
     preloadCodeRenderer();
@@ -122,7 +134,13 @@ export function App() {
       )}
       {settings && cards && (
         <Suspense fallback={null}>
-          <Iestatijumi cards={cards} holders={holders} onChanged={() => void reload()} onClose={closeSettings} />
+          <Iestatijumi
+            cards={cards}
+            holders={holders}
+            onChanged={() => void reload()}
+            onInstallHint={canOfferInstall() ? () => setInstallHint(true) : undefined}
+            onClose={closeSettings}
+          />
         </Suspense>
       )}
       {pinChoice && (
@@ -133,7 +151,9 @@ export function App() {
           onCancel={() => setPinChoice(null)}
         />
       )}
-      <UpdateBanner />
+      {installHint && cards && <InstallHint hasCards={cards.length > 0} onDismiss={dismissInstallHint} />}
+      {/* Not over Kasē, the add flow or an open sheet: it would cover the code or lose unsaved work. */}
+      <UpdateBanner hidden={!!(open || details || adding || pinChoice || installHint)} />
     </>
   );
 }

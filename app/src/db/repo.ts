@@ -17,6 +17,7 @@ export interface Meta {
   lastBackupAt: string; // ISO timestamp
   themeId: string;
   storagePersisted: boolean;
+  installHintDismissed: boolean; // "Sapratu" on the Add to Home Screen hint
 }
 
 /**

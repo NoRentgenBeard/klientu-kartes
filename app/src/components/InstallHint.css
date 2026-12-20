@@ -1,0 +1,49 @@
+/* Add to Home Screen hint (SPEC 6.7) — content inside the dark Sheet */
+
+.install__steps {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install__steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  line-height: 1.45;
+}
+
+.install__steps b {
+  font-weight: 700;
+}
+
+.install__num {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--sheet-control);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.install__icon {
+  display: inline-block;
+  margin: 0 1px -4px;
+  color: #0a84ff; /* Safari's toolbar blue, so the icon is easy to match */
+}
+
+.install__note {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sheet-control);
+  font-size: 15px;
+  line-height: 1.4;
+  opacity: 0.9;
+}

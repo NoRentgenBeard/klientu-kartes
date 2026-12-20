@@ -21,6 +21,8 @@ interface Props {
   holders: Holder[];
   /** Cards or holders changed (restore, rename): reload them. */
   onChanged: () => void;
+  /** Set only when the app is open in Safari: shows "Pievienot sākuma ekrānam" again. */
+  onInstallHint?: () => void;
   onClose: () => void;
 }
 
@@ -31,7 +33,7 @@ const VERSION = __APP_VERSION__ + (import.meta.env.VITE_COMMIT ? ` (${import.met
 const day = (iso: string) => formatDate(localIsoDate(new Date(iso)));
 
 /** Iestatījumi — SPEC 6.4 (and backup, SPEC 8). */
-export function Iestatijumi({ cards, holders, onChanged, onClose }: Props) {
+export function Iestatijumi({ cards, holders, onChanged, onInstallHint, onClose }: Props) {
   const [themeId, setThemeId] = useState('default');
   const [lastBackup, setLastBackup] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -207,6 +209,12 @@ export function Iestatijumi({ cards, holders, onChanged, onClose }: Props) {
             <span class="settings__row-label">{lv.version}</span>
             <span class="settings__row-value">{VERSION}</span>
           </div>
+          {onInstallHint && (
+            <button type="button" class="settings__row" onClick={onInstallHint}>
+              <span class="settings__row-label settings__row-label--action">{lv.addToHomeScreen}</span>
+              <Chevron />
+            </button>
+          )}
         </Group>
       </div>
 
